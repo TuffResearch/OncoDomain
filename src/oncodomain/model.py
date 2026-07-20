@@ -3,31 +3,6 @@ import torch.nn as nn
 
 
 class GeneExpressionEmbedding(nn.Module):
-    """
-    Sections 1–3 of the OncoDomain architecture.
-
-    Section 1
-        Gene token embedding
-
-    Section 2
-        Expression value embedding
-
-    Section 3
-        Combine both embeddings
-
-    Input
-    -----
-    gene_tokens:
-        [batch_size, n_genes]
-
-    expression_values:
-        [batch_size, n_genes]
-
-    Output
-    ------
-    embeddings:
-        [batch_size, n_genes, embedding_dimension]
-    """
 
     def __init__(self, config):
         super().__init__()
@@ -63,22 +38,7 @@ class GeneExpressionEmbedding(nn.Module):
         return embeddings
     
 class TransformerBackbone(nn.Module):
-    """
-    Section 4
 
-    Transformer encoder that contextualizes the
-    gene-expression embeddings.
-
-    Input
-    -----
-    x:
-        [batch_size, n_genes, embedding_dimension]
-
-    Output
-    ------
-    x:
-        [batch_size, n_genes, embedding_dimension]
-    """
 
     def __init__(self, config):
         super().__init__()
