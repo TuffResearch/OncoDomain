@@ -1,79 +1,206 @@
-data_paths:
-  mmd_train_x:          "data/processed/MMD_X_train.pt"
-  mmd_train_metadata:   "data/processed/MMD_metadata_train.pt"
-
-  mmd_val_x:            "data/processed/MMD_X_val.pt"
-  mmd_val_metadata:     "data/processed/MMD_metadata_val.pt"
-
-  rnaseq_train_x:        "data/processed/RNA-seq_X_train.pt"
-  rnaseq_train_metadata: "data/processed/RNA-seq_metadata_train.pt"
-
-  rnaseq_test_x:         "data/processed/RNA-seq_X_test.pt"
-  rnaseq_test_metadata:  "data/processed/RNA-seq_metadata_test.pt"
+import torch
+import torch.nn as nn
 
 
-metadata_columns:
-  - sample_id
-  - platform
-  - OS_days
-  - OS_event
-  - cancer_type
-  - domain
-  - tumor_status
-  - survival_mask
+class GeneExpressionEmbedding(nn.Module):
+    """
+    Combines gene identity embeddings with continuous
+    gene-expression embeddings.
+
+    Inputs
+    ------
+    gene_tokens:
+        [batch_size, n_genes]
+
+    expression_values:
+        [batch_size, n_genes]
+
+    Output
+    ------
+    embeddings:
+        [batch_size, n_genes, embedding_dimension]
+    """
+
+    def __init__(self, config):
+        super().__init__()
+
+        self.embedding_dimension = config["embedding_dimension"]
+        self.n_genes = config["n_genes"]
+
+        self.gene_embedding = nn.Embedding(
+            num_embeddings=self.n_genes,
+            embedding_dim=self.embedding_dimension,
+        )
+
+        self.expression_embedding = nn.Linear(
+            in_features=1,
+            out_features=self.embedding_dimension,
+        )
+
+        self.layer_norm = nn.LayerNorm(
+            self.embedding_dimension
+        )
+
+        self.dropout = nn.Dropout(
+            config["dropout"]
+        )
+
+    def forward(
+        self,
+        gene_tokens,
+        expression_values,
+    ):
+        gene_embeddings = self.gene_embedding(
+            gene_tokens
+        )
+
+        expression_embeddings = self.expression_embedding(
+            expression_values.unsqueeze(-1)
+        )
+
+        embeddings = (
+            gene_embeddings
+            + expression_embeddings
+        )
+
+        embeddings = self.layer_norm(
+            embeddings
+        )
+
+        embeddings = self.dropout(
+            embeddings
+        )
+
+        return embeddings
 
 
-n_genes: 18253
-n_cancer_types: 8
+class TransformerBackbone(nn.Module):
+    """
+    Scalable latent-bottleneck transformer.
 
+    Instead of performing full self-attention across all 18,253
+    genes, learned latent tokens collect information from every
+    gene using cross-attention.
 
-n_domains: 2
+    Self-attention is then performed only across the smaller
+    latent-token sequence.
 
+    Input
+    -----
+    x:
+        [batch_size, n_genes, embedding_dimension]
 
-checkpoint_paths:
-  save_dir:   "checkpoints/"
-  best_model: "checkpoints/best_model.pt"
-  last_model: "checkpoints/last_model.pt"
+    Output
+    ------
+    latent_embeddings:
+        [batch_size, num_latent_tokens, embedding_dimension]
+    """
 
+    def __init__(self, config):
+        super().__init__()
 
-results_paths:
-  results_dir: "results/"
-  tables_dir:  "results/tables/"
-  figures_dir: "results/figures/"
+        embedding_dimension = config[
+            "embedding_dimension"
+        ]
 
+        num_attention_heads = config[
+            "num_attention_heads"
+        ]
 
-batch_size:    32
-learning_rate: 0.0003
-weight_decay:  0.01
-num_epochs:    100
+        num_latent_tokens = config[
+            "num_latent_tokens"
+        ]
 
+        feedforward_dimension = config[
+            "feedforward_dimension"
+        ]
 
-transformer_depth:       4
-num_attention_heads:     8
-hidden_dimension:        256
-embedding_dimension:     256
-feedforward_dimension:   1024
-num_latent_tokens: 128
-dropout:                 0.15
+        dropout = config["dropout"]
 
+        self.latent_tokens = nn.Parameter(
+            torch.empty(
+                1,
+                num_latent_tokens,
+                embedding_dimension,
+            )
+        )
 
-loss_weights:
-  tumor_classification:  1.0
-  cancer_classification: 1.0
-  domain_adaptation:     1.0
-  survival_prediction:   1.0
+        nn.init.normal_(
+            self.latent_tokens,
+            mean=0.0,
+            std=0.02,
+        )
 
+        self.latent_layer_norm = nn.LayerNorm(
+            embedding_dimension
+        )
 
-random_seed:       42
-device:            "cuda"
-logging_frequency: 10
+        self.gene_layer_norm = nn.LayerNorm(
+            embedding_dimension
+        )
 
+        self.cross_attention = nn.MultiheadAttention(
+            embed_dim=embedding_dimension,
+            num_heads=num_attention_heads,
+            dropout=dropout,
+            batch_first=True,
+        )
 
-use_grl:        true
-grl_gamma:      10.0
-grl_max_lambda: 1.0
+        self.cross_attention_dropout = nn.Dropout(
+            dropout
+        )
 
+        transformer_layer = nn.TransformerEncoderLayer(
+            d_model=embedding_dimension,
+            nhead=num_attention_heads,
+            dim_feedforward=feedforward_dimension,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+            norm_first=True,
+        )
 
-early_stopping: true
-patience:       10
-grad_clip:      1.0
+        self.transformer_encoder = nn.TransformerEncoder(
+            encoder_layer=transformer_layer,
+            num_layers=config["transformer_depth"],
+            norm=nn.LayerNorm(
+                embedding_dimension
+            ),
+        )
+
+    def forward(self, x):
+        batch_size = x.shape[0]
+
+        latent_tokens = self.latent_tokens.expand(
+            batch_size,
+            -1,
+            -1,
+        )
+
+        normalized_latents = self.latent_layer_norm(
+            latent_tokens
+        )
+
+        normalized_genes = self.gene_layer_norm(
+            x
+        )
+
+        cross_attention_output, _ = self.cross_attention(
+            query=normalized_latents,
+            key=normalized_genes,
+            value=normalized_genes,
+            need_weights=False,
+        )
+
+        latent_tokens = (
+            latent_tokens
+            + self.cross_attention_dropout(
+                cross_attention_output
+            )
+        )
+
+        latent_embeddings = self.transformer_encoder(
+            latent_tokens
+        )
+
+        return latent_embeddings
