@@ -52,6 +52,7 @@ transformer_depth:       4
 num_attention_heads:     8
 hidden_dimension:        256
 embedding_dimension:     256
+num_latent_tokens: 128
 feedforward_dimension:   1024
 dropout:                 0.15
 
