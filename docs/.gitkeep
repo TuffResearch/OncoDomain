@@ -1,0 +1,70 @@
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# -------------------------
+# Data (ignore all contents)
+# -------------------------
+data/**
+
+# Keep directory structure
+!data/
+!data/raw/
+!data/external/
+!data/external/gene_annotations/
+!data/external/cancer_type_mappings/
+!data/preprocessing/
+!data/preprocessing/merged_preprocessed/
+!data/processed/
+!data/processed/tensors/
+!data/processed/metadata/
+!data/processed/splits/
+
+# Keep placeholder files
+!data/**/.gitkeep
+
+# -------------------------
+# Results
+# -------------------------
+results/*
+!results/.gitkeep
+!results/figures/.gitkeep
+!results/tables/.gitkeep
+
+# -------------------------
+# Checkpoints
+# -------------------------
+checkpoints/*
+!checkpoints/.gitkeep
+
+# -------------------------
+# Experiment outputs
+# -------------------------
+experiments/*
+!experiments/.gitkeep
+!experiments/baseline_models/.gitkeep
+!experiments/oncodomain_full/.gitkeep
+!experiments/ablations/.gitkeep

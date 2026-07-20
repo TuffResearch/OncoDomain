@@ -1,0 +1,68 @@
+data_paths:
+  mmd_train_x:          "data/processed/MMD_X_train.pt"
+  mmd_train_metadata:   "data/processed/MMD_metadata_train.pt"
+  mmd_val_x:            "data/processed/MMD_X_val.pt"
+  mmd_val_metadata:     "data/processed/MMD_metadata_val.pt"
+  rnaseq_train_x:        "data/processed/RNA-seq_X_train.pt"
+  rnaseq_train_metadata: "data/processed/RNA-seq_metadata_train.pt"
+  
+  rnaseq_test_x:         "data/processed/RNA-seq_X_test.pt"
+  rnaseq_test_metadata:  "data/processed/RNA-seq_metadata_test.pt"
+ 
+
+metadata_columns:
+  - sample_id
+  - platform
+  - OS_days
+  - OS_event
+  - cancer_type
+  - domain
+  - tumor_status
+  - survival_mask
+ 
+n_genes: 18253
+n_cancer_types: 8
+ 
+
+checkpoint_paths:
+  save_dir:   "checkpoints/"
+  best_model: "checkpoints/best_model.pt"
+  last_model: "checkpoints/last_model.pt"
+ 
+
+results_paths:
+  results_dir: "results/"
+  tables_dir:  "results/tables/"
+  figures_dir: "results/figures/"
+ 
+batch_size:    32
+learning_rate: 0.0003
+weight_decay:  0.01
+num_epochs:    100
+ 
+transformer_depth:   4
+num_attention_heads: 8
+hidden_dimension:    256
+embedding_dimension: 256
+dropout:             0.15
+ 
+loss_weights:
+  tumor_classification:  1.0
+  cancer_classification: 1.0
+  domain_adaptation:     1.0
+  survival_prediction:   1.0
+ 
+
+random_seed:       42
+device:            "cuda"   
+logging_frequency: 10
+ 
+
+use_grl:        true        
+grl_gamma:      10.0
+grl_max_lambda: 1.0
+ 
+
+early_stopping: true
+patience:       10
+grad_clip:      1.0
