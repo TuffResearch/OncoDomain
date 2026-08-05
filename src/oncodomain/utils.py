@@ -25,32 +25,55 @@ def load_config(path):
 
 
 def set_seed(seed=42):
+
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+
     if torch.cuda.is_available():
         torch.cuda.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
+
+    if torch.backends.mps.is_available():
+        torch.mps.manual_seed(seed)
+
+    if torch.cuda.is_available():
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
 
 def get_device(prefer="auto"):
     prefer = prefer.lower()
+
     if prefer == "cpu":
         return torch.device("cpu")
+
     if prefer == "cuda":
         if not torch.cuda.is_available():
             raise RuntimeError(
-                "CUDA was requested, but no CUDA-compatible GPU is available."
+                "CUDA requested but unavailable."
             )
         return torch.device("cuda")
+
+    if prefer == "mps":
+        if not torch.backends.mps.is_available():
+            raise RuntimeError(
+                "MPS requested but unavailable."
+            )
+        return torch.device("mps")
+
     if prefer == "auto":
+
         if torch.cuda.is_available():
             return torch.device("cuda")
+
+        if torch.backends.mps.is_available():
+            return torch.device("mps")
+
         return torch.device("cpu")
+
     raise ValueError(
-        f"Unsupported device option: {prefer}. Expected 'auto', 'cuda', or 'cpu'."
+        f"Unknown device option: {prefer}"
     )
 
 
